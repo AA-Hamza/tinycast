@@ -60,9 +60,11 @@ struct NotesView: View {
             NoteEditorView(
                 input: notes.editorInput,
                 rendersMarkdown: notes.rendersMarkdown,
+                vimMode: notes.usesVimMode,
                 onSourceChange: notes.updateSource,
                 onCharacterCountChange: notes.updateCounts,
                 onFormattingChange: notes.updateFormatting,
+                onVimModeChange: notes.updateVimMode,
                 onReady: notes.editorReady
             )
             if notes.showsFormattingBar {
@@ -116,6 +118,12 @@ struct NotesView: View {
 
     private var counts: some View {
         HStack(spacing: Theme.Spacing.xs) {
+            if notes.usesVimMode {
+                Text(notes.vimModeLabel)
+                    .accessibilityIdentifier("notes.vimMode")
+                Text(verbatim: "·")
+                    .accessibilityHidden(true)
+            }
             Text(notes.wordCountLabel)
                 .accessibilityLabel("\(notes.wordCount) words in this note")
             Text(verbatim: "·")

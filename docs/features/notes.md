@@ -23,6 +23,9 @@ commands and global shortcuts can show, search, or extend the collection.
   and a button is lit exactly when its toggle would remove that formatting.
 - **Only the active note can be dirty.** Switching, creating, renaming, and deleting first flush it, so
   collection navigation cannot abandon an in-memory draft.
+- **Vim mode is optional and edits the same source.** When it is on, Normal and Visual keys are
+  consumed and every change still goes through `NoteTextView.performEdit`; Insert mode and ⌘ and ⌥
+  chords stay AppKit's.
 - **Tinycast is the only writer while editing.** There is no watcher or disk revision check: a save
   replaces the file with what is in the editor. Every show re-lists the folder and reloads the clean
   active note; an unsaved draft is retained, including after a failed save. [iCloud
@@ -284,6 +287,34 @@ identity or editor epoch reinstalls and restyles the string and clears the previ
 history. Snippets expand through `insertText` and are styled like typed text. The empty-note placeholder
 is drawn in the text view, so opening the find bar moves it with the editor content.
 
+### Vim mode
+
+Settings > Notes > **Vim Mode** is `AppSettings.notesVimMode`, off when absent, carried by settings
+backups and mirrored as `notes.vimMode` in the [settings file](settings-file.md). While it is on,
+`NoteTextView` owns one `NoteVim` from `Model/` and applies its outcomes through `performEdit`,
+`setSelectedRange` and the undo manager; there is no second edit path. While it is off every key
+remains AppKit's.
+
+Normal and Visual keys are consumed rather than typed, and only while the text view itself is first
+responder and input has no marked text. ⌘ and ⌥ chords pass through to AppKit and the formatting
+chords, and Insert mode passes every key except Escape and Control-`[` to AppKit. Escape leaves Insert
+or Visual mode, or cancels a pending Normal command (an operator, count, `g` or `r`); with nothing
+pending in Normal mode it passes through to the panel, so Escape still closes the find bar or switcher
+before hiding Notes.
+
+Normal mode accepts counts with `h j k l 0 ^ $ w W b B e E gg G` and Space, operators `d`, `c` and
+`y` with those motions and the doubled linewise forms (`dd`, `cc`, `yy`), and the word text objects
+`iw`, `aw`, `iW` and `aW`. Insert commands are `i I a A o O`; direct edits are
+`x X s S D C Y p P r J`; `u` and Control-R undo and redo. `v` selects characters, `V` selects lines,
+`o` swaps the ends, and both visual modes take the motions, `d`/`x`, `c`/`s`, `y` and `p`/`P`. One
+unnamed register holds yanks and deletes, characterwise or linewise. Movement, deletion and
+replacement use whole grapheme clusters, and all offsets are raw source offsets, so Markdown
+rendering, reveal and restyling keep working as for native typing.
+
+Toggling Vim Mode or installing or reloading a note returns the editor to Normal mode and clears
+pending input; the register is kept. While Vim Mode is on, the footer or counts band leads with the
+current mode: Normal, Insert, Visual or Visual Line.
+
 ### The formatting bar
 
 While Render Markdown and Show Formatting Bar are both on, the band under the editor holds the
@@ -323,6 +354,8 @@ Flipping it restyles the open note without touching its undo history or marking 
 Settings > Notes > **Show Formatting Bar** is `AppSettings.notesShowsFormattingBar`, on when absent and
 carried by settings backups. It only takes effect while Render Markdown is on, and its row is disabled
 otherwise.
+
+Settings > Notes > **Vim Mode** is `AppSettings.notesVimMode`, off when absent.
 
 An empty note shows a `Start writing…` placeholder aligned to the 16-point text container inset. The
 character count comes straight off `NSTextStorage.length`. The word count is `NoteWordCount`: ICU word
@@ -364,6 +397,11 @@ undo isolation, undo and redo shortcut routing, source publication and character
 exact source after styling, hidden and revealed markers, restyling after edits and after undo, block
 decorations and layout fragments, list keys, chords, the task rule, checkbox toggles, link schemes,
 pasting a URL, and the formatting reports and `format(_:)` the formatting bar uses.
+
+`NoteVimTests` covers the modal state machine on raw source, including counts, motions, operators,
+word text objects, paste, join, replace, visual and visual-line selections, Unicode graphemes and
+Escape precedence. `NotesEditorTests` exercises Vim key routing through real TextKit, undo and redo,
+autosave changes, reset on toggle and document install, and Markdown rendering with Vim on.
 
 Historical timings for a 100,000-character note are in the [recorded baselines](../testing.md#recorded-baselines).
 The Notes manual sweep covers window chrome, commands, shortcuts, the switcher, focus restoration,

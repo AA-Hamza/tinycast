@@ -4,9 +4,11 @@ import SwiftUI
 struct NoteEditorView: NSViewRepresentable {
     let input: NoteEditorInput
     let rendersMarkdown: Bool
+    let vimMode: Bool
     let onSourceChange: (String) -> Void
     let onCharacterCountChange: (NoteEditorInput, Int) -> Void
     let onFormattingChange: (NoteEditorInput, NoteFormatting) -> Void
+    let onVimModeChange: (NoteVimMode) -> Void
     let onReady: (NoteTextView) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -37,6 +39,7 @@ struct NoteEditorView: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.parent = self
+        context.coordinator.setVimMode(vimMode)
         context.coordinator.update(input)
         context.coordinator.setRendersMarkdown(rendersMarkdown)
     }
@@ -81,7 +84,12 @@ struct NoteEditorView: NSViewRepresentable {
         private func attach() {
             renderer.textView = textView
             textView?.editing = self
+            textView?.setVimMode(parent.vimMode)
             textView?.textLayoutManager?.delegate = fragmentProvider
+        }
+
+        func setVimMode(_ enabled: Bool) {
+            textView?.setVimMode(enabled)
         }
 
         func install(_ input: NoteEditorInput, resetUndo: Bool) {
@@ -98,6 +106,7 @@ struct NoteEditorView: NSViewRepresentable {
             renderer.reset()
             isInstalling = false
             if resetUndo { editorUndoManager.removeAllActions() }
+            textView.resetVimForDocument()
             reportCharacterCount()
             reportFormatting()
         }
@@ -187,6 +196,10 @@ struct NoteEditorView: NSViewRepresentable {
 
         func dragSelectionEnded() {
             renderer.selectionDidChange()
+        }
+
+        func vimModeChanged() {
+            parent.onVimModeChange(textView?.vimMode ?? .normal)
         }
 
         /// `NSTextStorage.length` is maintained by TextKit, so the counter costs nothing per edit.

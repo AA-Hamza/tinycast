@@ -1,0 +1,60 @@
+name: Build DMG
+
+# Fork-friendly build: signs with a throwaway self-signed identity and uploads the DMG as an artifact.
+# Not notarized; Gatekeeper will ask for approval the first time it is opened.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional marketing version, e.g. 0.23.1-vim (blank uses the project version)"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 27
+        run: ./Scripts/select-xcode.sh
+
+      - name: Create a temporary signing identity
+        run: |
+          set -euo pipefail
+          KEY="$RUNNER_TEMP/tinycast-key.pem"
+          CERT="$RUNNER_TEMP/tinycast-cert.pem"
+          P12="$RUNNER_TEMP/tinycast.p12"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -keyout "$KEY" -out "$CERT" \
+            -subj "/CN=Tinycast Self-Signed" \
+            -addext "basicConstraints=critical,CA:false" \
+            -addext "keyUsage=critical,digitalSignature" \
+            -addext "extendedKeyUsage=critical,codeSigning"
+          openssl pkcs12 -export -inkey "$KEY" -in "$CERT" \
+            -name "Tinycast Self-Signed" -out "$P12" -passout pass:tinycast
+          P12_BASE64="$(base64 -i "$P12" | tr -d '\n')" \
+            P12_PASSWORD=tinycast ./Scripts/import-signing-identity.sh
+          rm -f "$KEY" "$CERT" "$P12"
+          security find-identity -p codesigning | grep -F "Tinycast Self-Signed"
+
+      - name: Build DMG
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$VERSION" ]; then
+            ./Scripts/build-dmg.sh "$VERSION"
+          else
+            ./Scripts/build-dmg.sh
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Tinycast-DMG
+          path: build/Tinycast-*.dmg
+          if-no-files-found: error

@@ -196,6 +196,7 @@ final class NotesWindowController: NSObject, NSWindowDelegate {
         panel.contentMinSize = Theme.Size.noteWindow
         panel.delegate = self
         panel.onEscape = { [weak self, weak coordinator] in
+            if self?.editor?.handleVimEscape() == true { return }
             if self?.editor?.enclosingScrollView?.isFindBarVisible == true {
                 self?.editor?.find(.hideFindInterface)
             } else {

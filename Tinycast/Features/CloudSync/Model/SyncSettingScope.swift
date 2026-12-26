@@ -51,7 +51,7 @@ enum SyncSettingScope {
             .aiToolRounds,
             .quickActionLanguage, .fileSearchIncludesHiddenFiles, .fileSearchIgnorePatterns,
             .fileSearchRemovedDefaultPatterns, .fileSearchShowInLauncher, .notesRendersMarkdown,
-            .notesShowsFormattingBar, .notesShowsInMenuBar, .snippetsShowInLauncher,
+            .notesShowsFormattingBar, .notesShowsInMenuBar, .notesVimMode, .snippetsShowInLauncher,
             .snippetDefaultAction, .menuSearchShowsAppleMenu, .menuSearchDisabledApps,
             .windowManagementShowInLauncher, .windowGap, .windowCycle, .windowWrapsDisplays,
             .windowKeepsProportions, .windowLayoutsShowInLauncher, .windowRoomsShowInLauncher,

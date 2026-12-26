@@ -106,6 +106,7 @@ enum SettingsFileSchema {
         case .notesRendersMarkdown: return bind(settings, \.notesRendersMarkdown)
         case .notesShowsFormattingBar: return bind(settings, \.notesShowsFormattingBar)
         case .notesShowsInMenuBar: return bind(settings, \.notesShowsInMenuBar)
+        case .notesVimMode: return bind(settings, \.notesVimMode)
         case .notesFolder: return bind(settings, \.notesFolder, accept: folder)
         case .notesCommands: return launcher.commandsBinding(for: key, owner: .notes)
         case .dictationMode: return bind(settings, \.dictationMode)

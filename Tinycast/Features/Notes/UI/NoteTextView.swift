@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 
 @MainActor
 final class NoteTextView: NSTextView, InjectableTextView {
@@ -7,6 +8,11 @@ final class NoteTextView: NSTextView, InjectableTextView {
     /// True during `mouseDown`'s drag loop; revealing mid-drag would shift text under the pointer.
     private(set) var isDragSelecting = false
     private(set) var isSteppingByCharacter = false
+    private var vim = NoteVim()
+    private var isVimEnabled = false
+    private var reportedVimMode: NoteVimMode = .normal
+
+    var vimMode: NoteVimMode { vim.mode }
 
     /// Tracked here because the window still names this view first responder while it resigns.
     private var isFirstResponder = false
@@ -81,7 +87,123 @@ final class NoteTextView: NSTextView, InjectableTextView {
         ).draw(at: textContainerOrigin)
     }
 
+    // MARK: - Vim
+
+    func setVimMode(_ enabled: Bool) {
+        guard enabled != isVimEnabled else { return }
+        isVimEnabled = enabled
+        vim.reset()
+        reportVimMode()
+    }
+
+    func resetVimForDocument() {
+        vim.reset()
+        reportVimMode()
+    }
+
+    /// Panel Escape reaches the text view through this before it hides the window.
+    func handleVimEscape() -> Bool {
+        guard isVimEnabled, !hasMarkedText() else { return false }
+        guard vim.mode != .normal || vim.hasPendingInput else { return false }
+        let outcome = vim.handle(.escape, source: string, selection: selectedRange())
+        guard outcome.handled else { return false }
+        applyVim(outcome)
+        return true
+    }
+
+    private func reportVimMode() {
+        guard vim.mode != reportedVimMode else { return }
+        reportedVimMode = vim.mode
+        editing?.vimModeChanged()
+    }
+
+    private func applyVim(_ outcome: NoteVimOutcome) {
+        for action in outcome.actions {
+            switch action {
+            case .edit(let plan):
+                performEdit(plan)
+            case .select(let range):
+                let length = (string as NSString).length
+                let location = min(range.location, length)
+                let selection = NSRange(location: location, length: min(range.length, length - location))
+                setSelectedRange(selection)
+                scrollRangeToVisible(selection)
+            case .undo:
+                breakUndoCoalescing()
+                editorUndoManager?.undo()
+            case .redo:
+                breakUndoCoalescing()
+                editorUndoManager?.redo()
+            }
+        }
+        reportVimMode()
+    }
+
+    /// Digits match by key code, since shifted and optioned digits vary by keyboard layout.
+    private enum DigitKey {
+        static let zero: UInt16 = 0x1D
+        static let one: UInt16 = 0x12
+        static let two: UInt16 = 0x13
+        static let three: UInt16 = 0x14
+        static let seven: UInt16 = 0x1A
+        static let eight: UInt16 = 0x1C
+        static let nine: UInt16 = 0x19
+    }
+
     // MARK: - Keys
+
+    override func keyDown(with event: NSEvent) {
+        guard isVimEnabled, !hasMarkedText(), window?.firstResponder === self else {
+            super.keyDown(with: event)
+            return
+        }
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if modifiers.contains(.command) || modifiers.contains(.option) {
+            super.keyDown(with: event)
+            return
+        }
+        guard let key = Self.vimKey(for: event) else {
+            if vim.mode != .insert { vim.cancelPending() }
+            super.keyDown(with: event)
+            return
+        }
+        let outcome = vim.handle(key, source: string, selection: selectedRange())
+        if outcome.handled {
+            applyVim(outcome)
+            return
+        }
+        if vim.mode != .insert { vim.cancelPending() }
+        super.keyDown(with: event)
+    }
+
+    private static func vimKey(for event: NSEvent) -> NoteVimKey? {
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if modifiers == [.control] {
+            guard let characters = event.charactersIgnoringModifiers?.lowercased(),
+                let character = characters.first
+            else { return nil }
+            return .control(character)
+        }
+        guard modifiers.isEmpty || modifiers == [.shift] else { return nil }
+        switch Int(event.keyCode) {
+        case kVK_Escape: return .escape
+        case kVK_Delete: return .backspace
+        case kVK_ForwardDelete: return .delete
+        case kVK_Return, kVK_ANSI_KeypadEnter: return .returnKey
+        case kVK_Tab: return .tab
+        case kVK_LeftArrow: return .left
+        case kVK_RightArrow: return .right
+        case kVK_UpArrow: return .up
+        case kVK_DownArrow: return .down
+        case kVK_Home: return .home
+        case kVK_End: return .end
+        default: break
+        }
+        guard let characters = event.characters, characters.count == 1,
+            let character = characters.first
+        else { return nil }
+        return .character(character)
+    }
 
     override func insertNewline(_ sender: Any?) {
         guard !perform(.newline) else { return }
@@ -178,18 +300,6 @@ final class NoteTextView: NSTextView, InjectableTextView {
         return true
     }
 
-    /// The digit key codes, stated here so a local chord needs no Carbon.
-    private enum DigitKey {
-        static let zero: UInt16 = 0x1D
-        static let one: UInt16 = 0x12
-        static let two: UInt16 = 0x13
-        static let three: UInt16 = 0x14
-        static let seven: UInt16 = 0x1A
-        static let eight: UInt16 = 0x1C
-        static let nine: UInt16 = 0x19
-    }
-
-    /// Digits match by key code, since shifted and optioned digits vary by keyboard layout.
     private static func chord(for event: NSEvent) -> NoteEditAction? {
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
         let key = event.charactersIgnoringModifiers?.lowercased()

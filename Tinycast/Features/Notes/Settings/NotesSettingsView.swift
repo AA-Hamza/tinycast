@@ -31,6 +31,11 @@ struct NotesSettingsView: View {
                     Text("Right-click the icon to create or search notes.")
                 }
                 .settingsEnabled(settings.notesEnabled)
+                Toggle(isOn: $settings.notesVimMode) {
+                    SettingsRowTitle(.notesOptions, "Vim Mode")
+                    Text("Normal, Visual and Insert modes in the editor.")
+                }
+                .settingsEnabled(settings.notesEnabled)
                 LabeledContent {
                     if settings.notesFolder != nil {
                         Button(

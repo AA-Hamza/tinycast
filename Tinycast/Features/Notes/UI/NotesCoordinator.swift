@@ -35,6 +35,7 @@ final class NotesCoordinator {
     private(set) var characterCount = 0
     private(set) var wordCount = 0
     private(set) var formatting = NoteFormatting.plain
+    private(set) var vimMode: NoteVimMode = .normal
     private(set) var isFormattingBarExpanded: Bool
     private(set) var fitsWindowToNote: Bool
     private(set) var isHeadingMenuPresented = false
@@ -94,6 +95,15 @@ final class NotesCoordinator {
     var activeTitle: String { store.activeTitle }
     var rendersMarkdown: Bool { settings.notesRendersMarkdown }
     var showsFormattingBar: Bool { settings.notesRendersMarkdown && settings.notesShowsFormattingBar }
+    var usesVimMode: Bool { settings.notesVimMode }
+    var vimModeLabel: String {
+        switch vimMode {
+        case .normal: String(localized: "Normal")
+        case .insert: String(localized: "Insert")
+        case .visual: String(localized: "Visual")
+        case .visualLine: String(localized: "Visual Line")
+        }
+    }
     var isSearching: Bool { store.isSearching }
     var visibleNotes: [NoteSummary] {
         store.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -394,6 +404,11 @@ final class NotesCoordinator {
             return
         }
         self.formatting = formatting
+    }
+
+    func updateVimMode(_ mode: NoteVimMode) {
+        guard mode != vimMode else { return }
+        vimMode = mode
     }
 
     func format(_ action: NoteEditAction) {

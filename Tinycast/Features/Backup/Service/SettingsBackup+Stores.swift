@@ -47,6 +47,7 @@ extension SettingsBackup {
             notesRendersMarkdown: s.notesRendersMarkdown,
             notesShowsFormattingBar: s.notesShowsFormattingBar,
             notesShowsInMenuBar: s.notesShowsInMenuBar,
+            notesVimMode: s.notesVimMode,
             customCommandsEnabled: s.customCommandsEnabled,
             customCommandsShowInLauncher: s.customCommandsShowInLauncher,
             snippetsShowInLauncher: s.snippetsShowInLauncher,
@@ -359,6 +360,10 @@ extension SettingsBackup {
         }
         if let flag = s.notesShowsInMenuBar {
             settings.notesShowsInMenuBar = flag
+            count += 1
+        }
+        if let flag = s.notesVimMode {
+            settings.notesVimMode = flag
             count += 1
         }
         if let flag = s.customCommandsEnabled {

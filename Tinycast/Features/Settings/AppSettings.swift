@@ -439,6 +439,11 @@ final class AppSettings {
         didSet { defaults.set(notesShowsInMenuBar, forKey: Key.notesShowsInMenuBar.rawValue) }
     }
 
+    /// Off by default: modal Normal/Visual modes replace native typing in the editor.
+    var notesVimMode: Bool {
+        didSet { defaults.set(notesVimMode, forKey: Key.notesVimMode.rawValue) }
+    }
+
     /// The notes folder as the user wrote it, `~` allowed; nil keeps it in Application Support.
     var notesFolder: String? {
         didSet { defaults.set(notesFolder, forKey: Key.notesFolder.rawValue) }
@@ -785,6 +790,7 @@ final class AppSettings {
         case .notesRendersMarkdown: adopt(\.notesRendersMarkdown, from: stored)
         case .notesShowsFormattingBar: adopt(\.notesShowsFormattingBar, from: stored)
         case .notesShowsInMenuBar: adopt(\.notesShowsInMenuBar, from: stored)
+        case .notesVimMode: adopt(\.notesVimMode, from: stored)
         case .notesFolder: adopt(\.notesFolder, from: stored)
         case .customCommandsEnabled: adopt(\.customCommandsEnabled, from: stored)
         case .customCommandsShowInLauncher: adopt(\.customCommandsShowInLauncher, from: stored)
@@ -1029,6 +1035,7 @@ final class AppSettings {
             defaults.object(forKey: Key.notesShowsFormattingBar.rawValue) == nil
             || defaults.bool(forKey: Key.notesShowsFormattingBar.rawValue)
         notesShowsInMenuBar = defaults.bool(forKey: Key.notesShowsInMenuBar.rawValue)
+        notesVimMode = defaults.bool(forKey: Key.notesVimMode.rawValue)
         notesFolder = defaults.string(forKey: Key.notesFolder.rawValue)
         aiEnabled = defaults.bool(forKey: Key.aiEnabled.rawValue)
         mcpEnabled = defaults.bool(forKey: Key.mcpEnabled.rawValue)

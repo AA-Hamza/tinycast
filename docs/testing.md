@@ -814,6 +814,10 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - With Show in Menu Bar on, the Notes icon appears at once; a click shows Notes and a second click
   hides it, and right-, Control- and Option-click open Create Note and Search Notes. Turning the
   setting or Notes off removes the icon, and a ⌘-dragged position survives a relaunch
+- With Vim Mode on, the footer leads with Normal, Insert, Visual or Visual Line; Normal keys edit
+  through undo and autosave, Insert mode accepts typing and ⌘ shortcuts, Escape leaves Insert or
+  Visual or cancels a pending command before closing Find or hiding Notes, toggling the setting and
+  switching notes return to Normal mode, and with Vim Mode off every key stays native
 - With VoiceOver, the bar reads as "Formatting" with each button named, lit ones as selected, the round
   button announcing Expanded or Collapsed, and the heading button its level; menu rows read their titles
   and the current one as selected

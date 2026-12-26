@@ -446,6 +446,9 @@ enum SettingsSearchCatalog {
             .notesOptions, "Show in Menu Bar",
             keywords: ["status bar", "menu bar icon", "status item", "toolbar icon"]),
         .init(
+            .notesOptions, "Vim Mode",
+            keywords: ["modal", "normal", "insert", "visual", "keybindings", "editing"]),
+        .init(
             .notesOptions, "Notes Folder",
             keywords: ["location", "path", "dotfiles", "files", "markdown"]),
         .init(

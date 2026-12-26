@@ -7,4 +7,5 @@ protocol NoteTextViewEditing: AnyObject {
     func focusChanged()
     func appearanceChanged()
     func dragSelectionEnded()
+    func vimModeChanged()
 }

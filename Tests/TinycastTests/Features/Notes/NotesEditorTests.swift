@@ -204,13 +204,19 @@ final class EditorFixture {
     let text: NoteTextView
     let coordinator: NoteEditorView.Coordinator
     let changes = EditorChanges()
+    let vim: Bool
 
     var undo: UndoManager { coordinator.editorUndoManager }
     var length: Int { text.string.utf16.count }
 
-    init(source: String = "", rendering: Bool = false, id: String = "Note.md", epoch: Int = 1) throws {
+    init(
+        source: String = "", rendering: Bool = false, id: String = "Note.md", epoch: Int = 1,
+        vim: Bool = false
+    ) throws {
+        self.vim = vim
         let input = NoteEditorInput(id: NoteID(rawValue: id), source: source, epoch: epoch)
-        coordinator = NoteEditorView.Coordinator(parent: changes.view(for: input, rendering: rendering))
+        coordinator = NoteEditorView.Coordinator(
+            parent: changes.view(for: input, rendering: rendering, vim: vim))
         text = NoteTextView(usingTextLayoutManager: true)
         NoteEditorView.configure(text)
         text.editorUndoManager = coordinator.editorUndoManager
@@ -235,7 +241,9 @@ final class EditorFixture {
 
     func install(source: String, id: String, epoch: Int) {
         let input = NoteEditorInput(id: NoteID(rawValue: id), source: source, epoch: epoch)
-        coordinator.parent = changes.view(for: input, rendering: coordinator.rendersMarkdown)
+        coordinator.parent = changes.view(
+            for: input, rendering: coordinator.rendersMarkdown, vim: vim)
+        coordinator.setVimMode(vim)
         coordinator.update(input)
     }
 
@@ -293,12 +301,17 @@ final class EditorChanges {
     private(set) var sources: [String] = []
     private(set) var counts: [(input: NoteEditorInput, count: Int)] = []
     private(set) var formatting: [(input: NoteEditorInput, formatting: NoteFormatting)] = []
+    private(set) var vimModes: [NoteVimMode] = []
 
-    func view(for input: NoteEditorInput, rendering: Bool) -> NoteEditorView {
+    func view(
+        for input: NoteEditorInput, rendering: Bool, vim: Bool = false
+    ) -> NoteEditorView {
         NoteEditorView(
-            input: input, rendersMarkdown: rendering, onSourceChange: { self.sources.append($0) },
+            input: input, rendersMarkdown: rendering, vimMode: vim,
+            onSourceChange: { self.sources.append($0) },
             onCharacterCountChange: { self.counts.append(($0, $1)) },
-            onFormattingChange: { self.formatting.append(($0, $1)) }, onReady: { _ in })
+            onFormattingChange: { self.formatting.append(($0, $1)) },
+            onVimModeChange: { self.vimModes.append($0) }, onReady: { _ in })
     }
 }
 
