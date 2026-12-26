@@ -1,0 +1,90 @@
+name: Retry Build DMG
+
+# GitHub occasionally cancels hosted xcode-27 jobs before a runner is assigned.
+# Retry only that case, leaving real build failures alone.
+on:
+  workflow_run:
+    workflows: [Build DMG]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Build DMG run id to retry
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  retry:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'workflow_dispatch' &&
+       github.event.workflow_run.conclusion != 'success' &&
+       github.event.workflow_run.run_attempt < 12)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      checks: read
+    concurrency: retry-build-dmg-${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.run_id }}
+    steps:
+      - name: Retry only when no hosted runner acquired the job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          INPUT_RUN_ID: ${{ inputs.run_id }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          EVENT_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
+            run_id="$EVENT_RUN_ID"
+            attempt="$EVENT_ATTEMPT"
+          else
+            run_id="$INPUT_RUN_ID"
+            attempt="$(gh api "repos/$GH_REPO/actions/runs/$run_id" --jq '.run_attempt')"
+          fi
+
+          run="$(gh api "repos/$GH_REPO/actions/runs/$run_id")"
+          path="$(jq -r '.path' <<<"$run")"
+          status="$(jq -r '.status' <<<"$run")"
+          event="$(jq -r '.event' <<<"$run")"
+          conclusion="$(jq -r '.conclusion // ""' <<<"$run")"
+          latest_attempt="$(jq -r '.run_attempt' <<<"$run")"
+          if [ "$path" != ".github/workflows/build-dmg.yml" ] ||
+             [ "$event" != "workflow_dispatch" ] ||
+             [ "$status" != "completed" ] ||
+             [ "$conclusion" = "success" ] ||
+             [ "$attempt" != "$latest_attempt" ] ||
+             [ "$attempt" -ge 12 ]; then
+            echo "Run $run_id is not an eligible unfinished Build DMG run (attempt $attempt)."
+            exit 0
+          fi
+
+          jobs="$(gh api "repos/$GH_REPO/actions/runs/$run_id/attempts/$attempt/jobs")"
+          job_id="$(jq -r '
+            [.jobs[] | select(
+              .name == "dmg" and
+              .conclusion == "cancelled" and
+              (.runner_id // 0) == 0 and
+              (.runner_name // "") == "" and
+              (.steps | length) == 0
+            )][0].id // empty
+          ' <<<"$jobs")"
+          if [ -z "$job_id" ]; then
+            echo "Build DMG attempt $attempt failed after running; not retrying."
+            exit 0
+          fi
+
+          annotations="$(gh api "repos/$GH_REPO/check-runs/$job_id/annotations")"
+          expected="The job was not acquired by Runner of type hosted even after multiple attempts"
+          if ! jq -e --arg expected "$expected" \
+            'any(.[]; .annotation_level == "failure" and .message == $expected)' \
+            <<<"$annotations" >/dev/null; then
+            echo "Build DMG attempt $attempt was cancelled for another reason; not retrying."
+            exit 0
+          fi
+
+          echo "Build DMG attempt $attempt never acquired a runner; retrying."
+          gh run rerun "$run_id" --repo "$GH_REPO"
