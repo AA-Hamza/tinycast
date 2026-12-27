@@ -30,13 +30,15 @@ jobs:
           KEY="$RUNNER_TEMP/tinycast-key.pem"
           CERT="$RUNNER_TEMP/tinycast-cert.pem"
           P12="$RUNNER_TEMP/tinycast.p12"
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+          # System LibreSSL writes a PKCS#12 archive macOS Keychain can import;
+          # newer Homebrew OpenSSL defaults use an encoding security rejects.
+          /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
             -keyout "$KEY" -out "$CERT" \
             -subj "/CN=Tinycast Self-Signed" \
             -addext "basicConstraints=critical,CA:false" \
             -addext "keyUsage=critical,digitalSignature" \
             -addext "extendedKeyUsage=critical,codeSigning"
-          openssl pkcs12 -export -inkey "$KEY" -in "$CERT" \
+          /usr/bin/openssl pkcs12 -export -inkey "$KEY" -in "$CERT" \
             -name "Tinycast Self-Signed" -out "$P12" -passout pass:tinycast
           P12_BASE64="$(base64 -i "$P12" | tr -d '\n')" \
             P12_PASSWORD=tinycast ./Scripts/import-signing-identity.sh
