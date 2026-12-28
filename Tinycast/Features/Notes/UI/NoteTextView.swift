@@ -11,8 +11,16 @@ final class NoteTextView: NSTextView, InjectableTextView {
     private var vim = NoteVim()
     private var isVimEnabled = false
     private var reportedVimMode: NoteVimMode = .normal
+    private var blockCursorActive = false
 
     var vimMode: NoteVimMode { vim.mode }
+
+    private var usesBlockCursor: Bool { isVimEnabled && vim.mode == .normal }
+
+    /// Internal for tests; the block replaces the native thin caret only in Vim Normal mode.
+    var showsVimBlockCursor: Bool {
+        usesBlockCursor && selectedRange().length == 0 && !hasMarkedText()
+    }
 
     /// Tracked here because the window still names this view first responder while it resigns.
     private var isFirstResponder = false
@@ -87,6 +95,84 @@ final class NoteTextView: NSTextView, InjectableTextView {
         ).draw(at: textContainerOrigin)
     }
 
+    /// AppKit invalidates only the thin caret; the Vim block needs the rest of its glyph redrawn.
+    override func setNeedsDisplay(_ invalidRect: NSRect, avoidAdditionalLayout flag: Bool) {
+        guard usesBlockCursor, invalidRect.width >= 0.5, invalidRect.width <= 1.5,
+            invalidRect.height >= 4
+        else {
+            super.setNeedsDisplay(invalidRect, avoidAdditionalLayout: flag)
+            return
+        }
+        let margin = Self.maximumBlockCursorWidth
+        let expanded = NSRect(
+            x: invalidRect.minX - margin, y: invalidRect.minY,
+            width: invalidRect.width + margin * 2, height: invalidRect.height)
+        super.setNeedsDisplay(expanded, avoidAdditionalLayout: flag)
+    }
+
+    override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {
+        guard showsVimBlockCursor else {
+            super.drawInsertionPoint(in: rect, color: color, turnedOn: flag)
+            return
+        }
+        super.drawInsertionPoint(
+            in: vimBlockCursorRect(for: rect), color: NSColor(Theme.Colors.vimCursor),
+            turnedOn: flag)
+    }
+
+    private static var maximumBlockCursorWidth: CGFloat {
+        ceil(max(NoteMarkdownTypography.heading1.pointSize, NoteMarkdownTypography.body.pointSize) * 2)
+    }
+
+    /// A glyph-wide block, at least Obsidian's half-em and capped at two ems for tabs.
+    func vimBlockCursorRect(for caretRect: NSRect) -> NSRect {
+        let selection = selectedRange()
+        let source = string as NSString
+        let location = min(max(selection.location, 0), source.length)
+        let attributes =
+            location < source.length
+            ? textStorage?.attributes(at: location, effectiveRange: nil) ?? typingAttributes
+            : typingAttributes
+        let font = blockCursorFont(attributes)
+        let minimum = font.pointSize * 0.5
+        let maximum = font.pointSize * 2
+        var glyphX: CGFloat?
+        var glyphWidth: CGFloat = 0
+        if location < source.length, let layout = textLayoutManager, let content = textContentStorage {
+            let range = source.rangeOfComposedCharacterSequence(at: location)
+            if let start = content.location(content.documentRange.location, offsetBy: range.location),
+                let end = content.location(start, offsetBy: range.length),
+                let textRange = NSTextRange(location: start, end: end)
+            {
+                var minX = CGFloat.greatestFiniteMagnitude
+                var maxX = -CGFloat.greatestFiniteMagnitude
+                layout.enumerateTextSegments(in: textRange, type: .standard, options: []) {
+                    _, segment, _, _ in
+                    minX = min(minX, segment.minX)
+                    maxX = max(maxX, segment.maxX)
+                    return true
+                }
+                if minX.isFinite, maxX.isFinite {
+                    glyphX = minX
+                    glyphWidth = max(0, maxX - minX)
+                }
+            }
+        }
+        let width = min(max(glyphWidth, minimum), maximum)
+        let x = glyphX.map { $0 + textContainerOrigin.x } ?? caretRect.midX
+        return NSRect(x: x, y: caretRect.minY, width: width, height: caretRect.height)
+    }
+
+    private func blockCursorFont(_ attributes: [NSAttributedString.Key: Any]) -> NSFont {
+        let stored =
+            attributes[.font] as? NSFont
+            ?? typingAttributes[.font] as? NSFont
+            ?? font
+            ?? NoteMarkdownTypography.body
+        return stored.pointSize < NoteMarkdownTypography.body.pointSize * 0.5
+            ? NoteMarkdownTypography.body : stored
+    }
+
     // MARK: - Vim
 
     func setVimMode(_ enabled: Bool) {
@@ -94,11 +180,13 @@ final class NoteTextView: NSTextView, InjectableTextView {
         isVimEnabled = enabled
         vim.reset()
         reportVimMode()
+        syncBlockCursorPresentation()
     }
 
     func resetVimForDocument() {
         vim.reset()
         reportVimMode()
+        syncBlockCursorPresentation()
     }
 
     /// Panel Escape reaches the text view through this before it hides the window.
@@ -115,6 +203,13 @@ final class NoteTextView: NSTextView, InjectableTextView {
         guard vim.mode != reportedVimMode else { return }
         reportedVimMode = vim.mode
         editing?.vimModeChanged()
+    }
+
+    private func syncBlockCursorPresentation() {
+        guard usesBlockCursor != blockCursorActive else { return }
+        blockCursorActive = usesBlockCursor
+        needsDisplay = true
+        if window != nil { updateInsertionPointStateAndRestartTimer(true) }
     }
 
     private func applyVim(_ outcome: NoteVimOutcome) {
@@ -137,6 +232,7 @@ final class NoteTextView: NSTextView, InjectableTextView {
             }
         }
         reportVimMode()
+        syncBlockCursorPresentation()
     }
 
     /// Digits match by key code, since shifted and optioned digits vary by keyboard layout.

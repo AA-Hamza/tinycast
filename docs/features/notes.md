@@ -25,7 +25,8 @@ commands and global shortcuts can show, search, or extend the collection.
   collection navigation cannot abandon an in-memory draft.
 - **Vim mode is optional and edits the same source.** When it is on, Normal and Visual keys are
   consumed and every change still goes through `NoteTextView.performEdit`; Insert mode and ⌘ and ⌥
-  chords stay AppKit's.
+  chords stay AppKit's. Normal mode draws a translucent block cursor over the character; Insert and
+  Visual keep the native thin caret.
 - **Tinycast is the only writer while editing.** There is no watcher or disk revision check: a save
   replaces the file with what is in the editor. Every show re-lists the folder and reloads the clean
   active note; an unsaved draft is retained, including after a failed save. [iCloud
@@ -314,6 +315,13 @@ rendering, reveal and restyling keep working as for native typing.
 Toggling Vim Mode or installing or reloading a note returns the editor to Normal mode and clears
 pending input; the register is kept. While Vim Mode is on, the footer or counts band leads with the
 current mode: Normal, Insert, Visual or Visual Line.
+
+In Normal mode the insertion point is a half-opacity `vimCursor` block covering the grapheme under
+the caret. Its width is that glyph's advance, clamped between half and twice the font's point size,
+so narrow letters and empty lines stay visible and tabs stay bounded; hidden Markdown markers fall
+back to the body font. Insert, Visual and Visual Line modes and Vim Mode off keep AppKit's native
+thin caret. Mode changes repaint the editor and AppKit's thin-caret invalidations are widened while
+Normal mode is active, so moving, blinking and switching modes leave no stale block behind.
 
 ### The formatting bar
 

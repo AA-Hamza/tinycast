@@ -252,7 +252,7 @@ shipped. Light is the same stop with the ink inverted, and is the only column op
 is an `adaptive` pair, not a `ramp`. So is `composerSendInk`, black 0.85 on the dark disc and white
 on the light one.
 `brand`, `primaryAction`, `destructive`, `success` and `dropGuideArmed` are fixed hues and adapt on
-their own.
+their own. `vimCursor` is `brand` at half opacity for the Notes Vim Normal-mode block.
 `Theme.Colors.Syntax` holds the code-colouring palette AI Chat paints into a fenced block: `keyword`,
 `string`, `number`, `comment`, `type`, `function`, `constant`, `attribute`, `property`, `inserted`
 and `deleted`. Each is an `adaptive` pair, a bright hue on the dark surface and a deeper one on the
@@ -348,7 +348,8 @@ a slot per level, `markdownListMarker` grown in proportion to the body size. Bul
 checkboxes are `textSecondary`; a done box is filled with the check cut out. Headings 1 and 2 get `xl`
 space above, the rest `md`, and `xs` below; every list item gets `md` below. A table stays literal
 source in the code-block font, and a wrapped row hangs `lg` under its first line. AppKit owns editing,
-undo, selection, Find, and marked text.
+undo, selection, Find, and marked text. Optional Vim Normal mode replaces the thin caret with a
+translucent `vimCursor` block covering the character; Insert, Visual and Vim off keep the system caret.
 
 Under the editor, the formatting bar takes a `bottomBarHeight` band while Render Markdown and Show
 Formatting Bar are on, in place of the 28-point count footer. It is one row, not a capsule hugging the

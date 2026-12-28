@@ -683,6 +683,8 @@ enum Theme {
         static let checkerLight = Color(nsColor: .srgbInk(1, alpha: 0.22))
         static let checkerDark = Color(nsColor: .srgbInk(0, alpha: 0.22))
         static let brand = Color(red: 0.525, green: 0.231, blue: 1.0)
+        /// Vim Normal mode's block caret: accent at half opacity so the glyph stays readable.
+        static let vimCursor = brand.opacity(0.5)
         static let brandHighlight = Color(red: 0.87, green: 0.79, blue: 1)
         static let brandCanvas = adaptive(
             dark: NSColor(srgbRed: 0.051, green: 0.044, blue: 0.073, alpha: 1),

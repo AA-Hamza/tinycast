@@ -818,6 +818,10 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   through undo and autosave, Insert mode accepts typing and ⌘ shortcuts, Escape leaves Insert or
   Visual or cancels a pending command before closing Find or hiding Notes, toggling the setting and
   switching notes return to Normal mode, and with Vim Mode off every key stays native
+- Normal mode shows a translucent accent block over the character under the caret (at least half an
+  em wide, clear on empty lines, wide characters, headings and hidden markers), while Insert, Visual,
+  Visual Line and Vim off show the thin native caret; moving across characters, blinking, and
+  switching modes never leave a stale block, and clicking away hides it with the editor's caret
 - With VoiceOver, the bar reads as "Formatting" with each button named, lit ones as selected, the round
   button announcing Expanded or Collapsed, and the heading button its level; menu rows read their titles
   and the current one as selected

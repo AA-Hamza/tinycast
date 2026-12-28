@@ -137,6 +137,102 @@ extension NotesSuite.NotesEditorTests {
         #expect(!editor.text.handleVimEscape())
     }
 
+    @Test func vimNormalModeShowsABlockCursorAndOtherModesUseTheNativeCaret() throws {
+        let editor = try EditorFixture(
+            source: "abc", id: "VimBlockMode.md", vim: true)
+        let caret = NSRect(x: 29.5, y: 6, width: 1, height: 23)
+        editor.caret(at: 1)
+
+        #expect(editor.text.showsVimBlockCursor)
+        #expect(editor.text.vimBlockCursorRect(for: caret).width > caret.width)
+
+        try editor.press("i")
+        #expect(editor.text.vimMode == .insert)
+        #expect(!editor.text.showsVimBlockCursor)
+        #expect(editor.text.handleVimEscape())
+        #expect(editor.text.showsVimBlockCursor)
+
+        try editor.press("v")
+        #expect(editor.text.vimMode == .visual)
+        #expect(!editor.text.showsVimBlockCursor)
+        #expect(editor.text.handleVimEscape())
+        #expect(editor.text.showsVimBlockCursor)
+
+        try editor.press("V")
+        #expect(editor.text.vimMode == .visualLine)
+        #expect(!editor.text.showsVimBlockCursor)
+        #expect(editor.text.handleVimEscape())
+        #expect(editor.text.showsVimBlockCursor)
+
+        editor.text.setSelectedRange(NSRange(location: 0, length: 2))
+        #expect(!editor.text.showsVimBlockCursor)
+        editor.caret(at: 1)
+        #expect(editor.text.showsVimBlockCursor)
+
+        editor.text.setVimMode(false)
+        #expect(!editor.text.showsVimBlockCursor)
+        editor.text.setVimMode(true)
+        #expect(editor.text.showsVimBlockCursor)
+    }
+
+    @Test func vimBlockCursorMatchesTheCharacterWithASensibleMinimumWidth() throws {
+        let source = "iW中👨‍👩‍👧‍👦\n"
+        let editor = try EditorFixture(
+            source: source, id: "VimBlockGeometry.md", vim: true)
+        let caret = NSRect(x: 29.5, y: 6, width: 1, height: 23)
+        let bodyPointSize = NoteMarkdownTypography.body.pointSize
+        let minimum = bodyPointSize * 0.5
+
+        editor.caret(at: 0)
+        let narrow = editor.text.vimBlockCursorRect(for: caret)
+        #expect(narrow.minY == caret.minY)
+        #expect(narrow.height == caret.height)
+        #expect(narrow.width >= minimum)
+        #expect(narrow.width <= bodyPointSize * 2)
+
+        editor.caret(at: 1)
+        let wide = editor.text.vimBlockCursorRect(for: caret)
+        #expect(wide.width > narrow.width)
+
+        editor.caret(at: 2)
+        let cjk = editor.text.vimBlockCursorRect(for: caret)
+        #expect(cjk.width > narrow.width)
+        #expect(cjk.width <= bodyPointSize * 2)
+
+        let emojiRange = try editor.range(of: "👨‍👩‍👧‍👦")
+        editor.caret(at: emojiRange.location)
+        let emoji = editor.text.vimBlockCursorRect(for: caret)
+        #expect(emoji.width > narrow.width)
+        #expect(emoji.width <= bodyPointSize * 2)
+
+        editor.caret(at: editor.length)
+        let emptyLine = editor.text.vimBlockCursorRect(for: caret)
+        #expect(emptyLine.minX == caret.midX)
+        #expect(abs(emptyLine.width - minimum) < 0.01)
+    }
+
+    @Test func vimBlockCursorScalesWithHeadingsAndFallsBackFromHiddenMarkers() throws {
+        let bullet = try EditorFixture(
+            source: "- item", rendering: true, id: "VimBlockBullet.md", vim: true)
+        let markerFont = try #require(
+            bullet.text.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)
+        #expect(markerFont.pointSize < NoteMarkdownTypography.body.pointSize)
+        let caret = NSRect(x: 20, y: 6, width: 1, height: 23)
+        let delegate = bullet.text.delegate
+        bullet.text.delegate = nil
+        bullet.caret(at: 0)
+        let marker = bullet.text.vimBlockCursorRect(for: caret)
+        bullet.text.delegate = delegate
+        #expect(marker.width >= NoteMarkdownTypography.body.pointSize * 0.5)
+
+        let heading = try EditorFixture(
+            source: "# Title", rendering: true, id: "VimBlockHeading.md", vim: true)
+        heading.caret(at: try heading.range(of: "Title").location)
+        let title = heading.text.vimBlockCursorRect(for: caret)
+        #expect(title.width > marker.width)
+        #expect(title.width <= NoteMarkdownTypography.heading1.pointSize * 2)
+    }
+
     @Test(arguments: [true, false])
     func vimEditsPreserveTheRawMarkdownSourceAndRenderedStyling(rendering: Bool) throws {
         let source = "plain **bold** text"
